@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Funciones f(x) y g(x) - Planos Cartesianos</title>
+
+<!-- Librerías externas -->
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #0a0a0a, #1f1f1f);
+    color: white;
+    margin: 0;
+  }
+  header {
+    background: linear-gradient(90deg, #003366, #990000, #444);
+    color: white;
+    padding: 15px;
+    text-align: center;
+    font-size: 22px;
+    font-weight: bold;
+  }
+  .container {
+    max-width: 900px;
+    margin: 30px auto;
+    background: #2e2e2e;
+    padding: 25px;
+    border-radius: 15px;
+    box-shadow: 0 0 15px rgba(255,255,255,0.1);
+  }
+  .hidden { display: none; }
+  input, button {
+    padding: 10px;
+    margin: 8px 0;
+    border: none;
+    border-radius: 10px;
+    width: 100%;
+    font-size: 16px;
+  }
+  input {
+    background: #f0f0f0;
+  }
+  button {
+    background: linear-gradient(90deg, #0044cc, #cc0000);
+    color: white;
+    cursor: pointer;
+    font-weight: bold;
+    transition: 0.3s;
+  }
+  button:hover { opacity: 0.85; }
+  nav {
+    display: flex;
+    justify-content: space-around;
+    background: #111;
+    padding: 10px;
+  }
+  nav button {
+    width: auto;
+    padding: 8px 15px;
+    background: #0044cc;
+  }
+  .grafica {
+    width: 100%;
+    height: 400px;
+    background: white;
+    border-radius: 10px;
+    margin-top: 20px;
+  }
+  table {
+    width: 100%;
+    background: #3a3a3a;
+    color: white;
+    border-collapse: collapse;
+  }
+  th, td {
+    padding: 10px;
+    border-bottom: 1px solid #555;
+  }
+  th { background: #0044cc; }
+</style>
+</head>
+<body>
+
+<header>Funciones f(x) y g(x) - Planos Cartesianos</header>
+
+<!-- LOGIN -->
+<div class="container" id="login-section">
+  <h2>Inicio de sesión</h2>
+  <input type="text" id="user" placeholder="Usuario">
+  <input type="password" id="pass" placeholder="Contraseña">
+  <button onclick="login()">Iniciar sesión</button>
+  <p id="login-error" style="color:red; display:none;">Usuario o contraseña incorrectos</p>
+</div>
+
+<!-- APLICACIÓN -->
+<div id="app-section" class="hidden">
+  <nav>
+    <button onclick="showSection('inicio')">Inicio</button>
+    <button onclick="showSection('operaciones')">Operaciones</button>
+    <button onclick="showSection('registros')">Registros</button>
+    <button onclick="descargarPDF()">Descargar PDF</button>
+    <button onclick="logout()">Cerrar sesión</button>
+  </nav>
+
+  <div class="container" id="inicio">
+    <h2>Bienvenido Ing.Gl 👋</h2>
+    <p>Usa el menú para ingresar funciones f(x) y g(x), realizar operaciones y ver cada una en su propio plano cartesiano.</p>
+  </div>
+
+  <div class="container hidden" id="operaciones">
+    <h2>Operaciones con funciones</h2>
+    <input type="text" id="fx" placeholder="Ingrese f(x), ej: x^2+2*x+1">
+    <input type="text" id="gx" placeholder="Ingrese g(x), ej: 3*x">
+    <button onclick="graficar()">Graficar</button>
+
+    <h3>Gráficas:</h3>
+    <div id="grafica-fx" class="grafica"></div>
+    <div id="grafica-gx" class="grafica"></div>
+    <div id="grafica-suma" class="grafica"></div>
+    <div id="grafica-resta" class="grafica"></div>
+    <div id="grafica-mult" class="grafica"></div>
+    <div id="grafica-div" class="grafica"></div>
+  </div>
+
+  <div class="container hidden" id="registros">
+    <h2>Registros guardados</h2>
+    <table>
+      <thead>
+        <tr><th>f(x)</th><th>g(x)</th><th>Fecha</th></tr>
+      </thead>
+      <tbody id="tabla-registros"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  const { jsPDF } = window.jspdf;
+  let registros = JSON.parse(localStorage.getItem("registrosFunciones")) || [];
+
+  function login() {
+    const u = document.getElementById("user").value;
+    const p = document.getElementById("pass").value;
+    if (u === "Ing.Gl" && p === "1234") {
+      document.getElementById("login-section").classList.add("hidden");
+      document.getElementById("app-section").classList.remove("hidden");
+      showSection('inicio');
+    } else {
+      document.getElementById("login-error").style.display = "block";
+    }
+  }
+
+  function logout() {
+    document.getElementById("login-section").classList.remove("hidden");
+    document.getElementById("app-section").classList.add("hidden");
+  }
+
+  function showSection(id) {
+    document.querySelectorAll('.container').forEach(sec => sec.classList.add('hidden'));
+    document.getElementById(id).classList.remove('hidden');
+    if (id === 'registros') actualizarTabla();
+  }
+
+  function evaluar(funcion, x) {
+    try {
+      return eval(funcion.replace(/\^/g, "**"));
+    } catch (e) {
+      return NaN;
+    }
+  }
+
+  function graficar() {
+    const fx = document.getElementById("fx").value.trim();
+    const gx = document.getElementById("gx").value.trim();
+    if (!fx || !gx) return alert("Ingresa ambas funciones f(x) y g(x)");
+
+    const xVals = [];
+    const fVals = [], gVals = [], suma = [], resta = [], mult = [], div = [];
+
+    for (let x = -10; x <= 10; x += 0.5) {
+      const f = evaluar(fx, x);
+      const g = evaluar(gx, x);
+      if (isNaN(f) || isNaN(g)) continue;
+      xVals.push(x);
+      fVals.push(f);
+      gVals.push(g);
+      suma.push(f + g);
+      resta.push(f - g);
+      mult.push(f * g);
+      div.push(g !== 0 ? f / g : NaN);
+    }
+
+    // Gráfica f(x)
+    Plotly.newPlot('grafica-fx', [{
+      x: xVals, y: fVals, mode: 'lines', name: 'f(x)', line: {color:'#007bff'}
+    }], { title: `f(x) = ${fx}`, xaxis:{title:'x'}, yaxis:{title:'y'} });
+
+    // Gráfica g(x)
+    Plotly.newPlot('grafica-gx', [{
+      x: xVals, y: gVals, mode: 'lines', name: 'g(x)', line: {color:'#ff0000'}
+    }], { title: `g(x) = ${gx}`, xaxis:{title:'x'}, yaxis:{title:'y'} });
+
+    // f+g
+    Plotly.newPlot('grafica-suma', [{
+      x: xVals, y: suma, mode: 'lines', name: 'f+g', line: {color:'#00ff99'}
+    }], { title: 'Suma: f(x) + g(x)', xaxis:{title:'x'}, yaxis:{title:'y'} });
+
+    // f-g
+    Plotly.newPlot('grafica-resta', [{
+      x: xVals, y: resta, mode: 'lines', name: 'f-g', line: {color:'#ffaa00'}
+    }], { title: 'Resta: f(x) - g(x)', xaxis:{title:'x'}, yaxis:{title:'y'} });
+
+    // f*g
+    Plotly.newPlot('grafica-mult', [{
+      x: xVals, y: mult, mode: 'lines', name: 'f×g', line: {color:'#cccc00'}
+    }], { title: 'Multiplicación: f(x) × g(x)', xaxis:{title:'x'}, yaxis:{title:'y'} });
+
+    // f/g
+    Plotly.newPlot('grafica-div', [{
+      x: xVals, y: div, mode: 'lines', name: 'f÷g', line: {color:'#9900ff'}
+    }], { title: 'División: f(x) ÷ g(x)', xaxis:{title:'x'}, yaxis:{title:'y'} });
+
+    registros.push({ fx, gx, fecha: new Date().toLocaleString() });
+    localStorage.setItem("registrosFunciones", JSON.stringify(registros));
+  }
+
+  function actualizarTabla() {
+    const tbody = document.getElementById("tabla-registros");
+    tbody.innerHTML = "";
+    registros.forEach(r => {
+      const row = `<tr><td>${r.fx}</td><td>${r.gx}</td><td>${r.fecha}</td></tr>`;
+      tbody.innerHTML += row;
+    });
+  }
+
+  async function descargarPDF() {
+    const doc = new jsPDF();
+    doc.text("Resultados de funciones f(x) y g(x)", 10, 10);
+    let y = 20;
+    registros.forEach((r,i)=>{
+      doc.text(`Registro ${i+1}: f(x)=${r.fx}, g(x)=${r.gx} (${r.fecha})`,10,y);
+      y += 8;
+    });
+    doc.save("Planos_Funciones.pdf");
+  }
+</script>
+
+</body>
+</html>
